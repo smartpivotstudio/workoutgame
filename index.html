@@ -593,7 +593,7 @@
       title: "松鶴養生錄：八段錦 × 肌力修仙",
       subtitle: "居家修煉・氣勁長青・輕鬆強身",
       calibrationPrompt: "見到頭、膊頭同腰位就夠！企定兩秒先開功！",
-      calibrationSuccess: "上半身校準完畢！氣聚丹田，各位師兄師姐準備好未？開練！",
+      calibrationSuccess: "整個遊戲共有八個動作，每個動作需要維持五或十秒，完成後自動進入下一關。準備好未？3、2、1，開始！",
       ranks: [
         { minQi: 0, name: "入門弟子", emoji: "🌱", stage: "初生幼苗" },
         { minQi: 100, name: "練氣新星", emoji: "🌿", stage: "青蔥松枝" },
@@ -778,6 +778,9 @@
 
     // 動作計時狀態
     let poseHoldMs = 0;
+    let levelRepCount = 0;
+    const REQUIRED_REPS = 2;
+    let isTransitioning = false;
     let lastFrameTime = performance.now();
     let lastHoldingPromptTime = 0;
     let lastHipY = null;
@@ -893,21 +896,21 @@
         btn.innerHTML = `
           <span><strong>${lv.id}</strong> ${lv.name}${doneMark}</span>
           <span class="tag ${lv.type}">${lv.type === "wen" ? "文" : "武"}</span>
-        `;
-        btn.addEventListener("click", () => selectLevel(idx));
-        levelListEl.appendChild(btn);
-      });
-    }
-
-    function selectLevel(idx) {
+    function selectLevel(idx, announceNext = false) {
       currentLevelIndex = idx;
       poseHoldMs = 0;
+      levelRepCount = 0;
+      isTransitioning = false;
       const lv = LEVELS[currentLevelIndex];
-      hudLevelTitle.textContent = `${lv.id} ${lv.name}`;
-      hudLevelDesc.textContent = `${lv.desc}（目標：保持 ${requiredHoldSeconds} 秒）`;
+      hudLevelTitle.textContent = `${lv.id} ${lv.name} (${levelRepCount}/${REQUIRED_REPS})`;
+      hudLevelDesc.textContent = `${lv.desc}（目標：保持 ${requiredHoldSeconds} 秒，做兩次）`;
       renderLevelList();
       if (isCalibrated || isSimMode) {
-        speakCantonese(lv.voice);
+        if (announceNext) {
+          speakCantonese(`進入下一關，${lv.name}。${lv.voice}`);
+        } else {
+          speakCantonese(lv.voice);
+        }
       }
     }
 
@@ -963,8 +966,23 @@
 
     function handleLevelComplete() {
       const lv = LEVELS[currentLevelIndex];
-      completedLevels.add(lv.id);
       poseHoldMs = 0;
+      levelRepCount += 1;
+
+      if (levelRepCount < REQUIRED_REPS) {
+        isTransitioning = true;
+        spawnParticles(18, "#2e7d5b");
+        hudLevelTitle.textContent = `${lv.id} ${lv.name} (${levelRepCount}/${REQUIRED_REPS})`;
+        speakCantonese("做得好好！再完成一次就可以進入下一關");
+        setTimeout(() => {
+          isTransitioning = false;
+        }, 2000);
+        return;
+      }
+
+      // 完成兩次，正式過關
+      isTransitioning = true;
+      completedLevels.add(lv.id);
       const qiReward = requiredHoldSeconds === 10 ? 120 : 60;
       updateQiAndPine(qiReward);
       spawnParticles(36, "#d4a017");
@@ -972,10 +990,11 @@
       speakRandomPrompt("success");
       renderLevelList();
 
+      // 停頓兩秒再報幕並進入下一關
       setTimeout(() => {
         const nextIdx = (currentLevelIndex + 1) % LEVELS.length;
-        selectLevel(nextIdx);
-      }, 2400);
+        selectLevel(nextIdx, true);
+      }, 2000);
     }
 
     // 上半身校準檢查：鼻(0)、雙肩(11,12)、雙肘(13,14)、髖部(23,24)
@@ -1056,8 +1075,9 @@
           if (calibHoldMs >= CALIB_REQUIRED_MS) {
             isCalibrated = true;
             calibHoldMs = 0;
+            isTransitioning = true;
             speakCantonese(GAME_UI_TEXT.calibrationSuccess);
-            setTimeout(() => selectLevel(currentLevelIndex), 2200);
+            setTimeout(() => selectLevel(currentLevelIndex), 7500);
           }
         } else {
           calibHoldMs = Math.max(0, calibHoldMs - dt * 1.5);
@@ -1067,10 +1087,12 @@
         const lv = LEVELS[currentLevelIndex];
         let matched = false;
 
-        if (isSimMode) {
-          matched = isSimHolding;
-        } else if (latestLandmarks) {
-          matched = lv.check(latestLandmarks);
+        if (!isTransitioning) {
+          if (isSimMode) {
+            matched = isSimHolding;
+          } else if (latestLandmarks) {
+            matched = lv.check(latestLandmarks);
+          }
         }
 
         if (matched) {
