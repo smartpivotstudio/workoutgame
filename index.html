@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>松鶴養生錄：八段錦 × 肌力修仙</title>
+  <!-- MediaPipe Pose -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --ink-dark: #1b2220;
+      --ink-mid: #3a4a44;
+      --paper: #f4efe6;
+      --gold: #d4a017;
+      --jade: #2e7d5b;
+      --vermilion: #c0392b;
+      --glass: rgba(244, 239, 230, 0.92);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: linear-gradient(160deg, #e9e2d3 0%, #d4ddd7 50%, #c2cfc9 100%);
+      color: var(--ink-dark);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 水墨雲霧背景層 */
+    .mist-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(255,255,255,0.65) 0%, transparent 45%),
+        radial-gradient(circle at 85% 30%, rgba(255,255,255,0.5) 0%, transparent 50%),
+        radial-gradient(circle at 50% 90%, rgba(46,125,91,0.12) 0%, transparent 55%);
+      z-index: 0;
+    }
+
+    .app-container {
+      position: relative;
+      z-index: 1;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px 16px 32px;
+    }
+
+    /* 頂部標題列 */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--glass);
+      border: 2px solid var(--ink-mid);
+      border-radius: 16px;
+      padding: 14px 20px;
+      box-shadow: 0 6px 20px rgba(27, 34, 32, 0.08);
+      margin-bottom: 14px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: 1px;
+      color: var(--ink-dark);
+    }
+
+    .title-group p {
+      margin: 4px 0 0;
+      font-size: 1rem;
+      color: var(--ink-mid);
+      font-weight: 600;
+    }
+
+    .status-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .badge {
+      background: #fff;
+      border: 2px solid var(--jade);
+      color: var(--ink-dark);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .badge.rank {
+      border-color: var(--gold);
+      background: #fff9e6;
+    }
+
+    /* 控制列：難度與模式 */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 2px solid var(--ink-mid);
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      background: #fff;
+      color: var(--ink-dark);
+      transition: transform 0.1s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.active {
+      background: var(--jade);
+      color: #fff;
+      border-color: var(--jade);
+    }
+
+    button.gold-btn {
+      background: var(--gold);
+      color: #1b2220;
+      border-color: #a67c0e;
+    }
+
+    /* 主遊戲區排版 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 鏡頭與畫布舞台 */
+    .stage-card {
+      position: relative;
+      background: #141917;
+      border: 3px solid var(--ink-dark);
+      border-radius: 18px;
+      overflow: hidden;
+      min-height: 430px;
+      aspect-ratio: 16 / 10;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+    }
+
+    video#inputVideo {
+      display: none;
+    }
+
+    canvas#outputCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      transform: scaleX(-1); /* 鏡像顯示 */
+    }
+
+    /* 畫面疊層 UI */
+    .overlay-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 10px;
+    }
+
+    .hud-pill {
+      background: rgba(20, 25, 23, 0.8);
+      color: #f4efe6;
+      padding: 8px 16px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(212, 160, 23, 0.7);
+      font-size: 1.15rem;
+      font-weight: 700;
+      max-width: 70%;
+    }
+
+    .hud-pill .sub {
+      display: block;
+      font-size: 0.92rem;
+      color: #d8e5de;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+
+    /* 圓形進度環 */
+    .ring-wrap {
+      width: 96px;
+      height: 96px;
+      background: rgba(20, 25, 23, 0.78);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      position: relative;
+      border: 2px solid rgba(244, 239, 230, 0.3);
+      flex-shrink: 0;
+    }
+
+    .ring-wrap svg {
+      width: 88px;
+      height: 88px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.2);
+      stroke-width: 8;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--gold);
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 238.76;
+      stroke-dashoffset: 238.76;
+      transition: stroke-dashoffset 0.12s linear;
+    }
+
+    .ring-text {
+      position: absolute;
+      color: #fff;
+      font-size: 1.35rem;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.1;
+    }
+
+    .ring-text small {
+      display: block;
+      font-size: 0.72rem;
+      color: #f4d27a;
+    }
+
+    /* 底部字幕與警示條 */
+    .overlay-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .subtitle-box {
+      background: rgba(27, 34, 32, 0.86);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 14px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      text-align: center;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      max-width: 92%;
+    }
+
+    .safety-banner {
+      display: none;
+      background: var(--vermilion);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 12px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      box-shadow: 0 4px 16px rgba(192, 57, 43, 0.5);
+    }
+
+    .safety-banner.show {
+      display: block;
+    }
+
+    /* 右側資訊與養成面板 */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--glass);
+      border: 2px solid var(--ink-mid);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 6px 18px rgba(27, 34, 32, 0.06);
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+      color: var(--ink-dark);
+      border-bottom: 1.5px solid rgba(58, 74, 68, 0.2);
+      padding-bottom: 6px;
+    }
+
+    /* 長壽松區域 */
+    .pine-box {
+      text-align: center;
+      padding: 8px 4px;
+    }
+
+    .pine-emoji {
+      font-size: 3.4rem;
+      line-height: 1.1;
+      transition: transform 0.3s ease;
+    }
+
+    .pine-stage {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--jade);
+      margin-top: 4px;
+    }
+
+    .qi-bar-bg {
+      height: 14px;
+      background: #dce3de;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+      border: 1px solid #99a89f;
+    }
+
+    .qi-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--jade), var(--gold));
+      transition: width 0.3s ease;
+    }
+
+    /* 關卡選單 */
+    .level-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .level-item {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid #b8c2bc;
+      background: #fff;
+      font-size: 0.98rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .level-item.active {
+      border-color: var(--jade);
+      background: #ebf6f0;
+      color: var(--ink-dark);
+    }
+
+    .level-item.done {
+      border-color: var(--gold);
+    }
+
+    .tag {
+      font-size: 0.78rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+
+    .tag.wen { background: #e3f2fd; color: #1565c0; }
+    .tag.wu  { background: #fce4ec; color: #ad1457; }
+
+    /* 模擬操作區 */
+    .sim-note {
+      font-size: 0.9rem;
+      color: var(--ink-mid);
+      margin: 6px 0 0;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="mist-bg"></div>
+
+  <div class="app-container">
+    <header>
+      <div class="title-group">
+        <h1>松鶴養生錄：八段錦 × 肌力修仙</h1>
+        <p>居家修煉・氣勁長青・輕鬆強身</p>
+      </div>
+      <div class="status-badges">
+        <div class="badge" id="qiBadge">靈氣：0</div>
+        <div class="badge rank" id="rankBadge">境界：入門弟子</div>
+      </div>
+    </header>
+
+    <div class="controls-bar">
+      <div class="btn-group">
+        <button id="btnEasy" class="active">入門熱身（5 秒）</button>
+        <button id="btnAdvanced">登峰進階（10 秒）</button>
+      </div>
+      <div class="btn-group">
+        <button id="btnStartCam" class="gold-btn">開啟鏡頭並校準</button>
+        <button id="btnToggleSim">模擬測試模式</button>
+        <button id="btnToggleDebug">顯示骨骼疊層</button>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- 主畫面舞台 -->
+      <div class="stage-card">
+        <video id="inputVideo" playsinline></video>
+        <canvas id="outputCanvas" width="960" height="600"></canvas>
+
+        <div class="overlay-top">
+          <div class="hud-pill">
+            <span id="hudLevelTitle">請先校準上半身或開啟模擬模式</span>
+            <span class="sub" id="hudLevelDesc">見到頭、膊頭同腰位就夠，企定兩秒自動開功！</span>
+          </div>
+          <div class="ring-wrap">
+            <svg viewBox="0 0 88 88">
+              <circle class="ring-bg" cx="44" cy="44" r="38"></circle>
+              <circle class="ring-progress" id="progressRing" cx="44" cy="44" r="38"></circle>
+            </svg>
+            <div class="ring-text" id="ringText">0.0<small>秒</small></div>
+          </div>
+        </div>
+
+        <div class="overlay-bottom">
+          <div class="safety-banner" id="safetyBanner">哎呀，小心啲！慢慢坐低，千祈唔好太急呀！</div>
+          <div class="subtitle-box" id="subtitleBox">各位師兄師姐歡迎歸位！撳「開啟鏡頭並校準」就可以開練啦。</div>
+        </div>
+      </div>
+
+      <!-- 右側欄 -->
+      <div class="side-panel">
+        <div class="card">
+          <h2>長壽松養成</h2>
+          <div class="pine-box">
+            <div class="pine-emoji" id="pineEmoji">🌱</div>
+            <div class="pine-stage" id="pineStage">初生幼苗</div>
+            <div class="qi-bar-bg">
+              <div class="qi-bar-fill" id="qiBarFill"></div>
+            </div>
+            <p class="sim-note" id="pineNote">再儲 100 點靈氣就可以升級境界！</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>修煉關卡（文・武）</h2>
+          <div class="level-list" id="levelList"></div>
+        </div>
+
+        <div class="card">
+          <h2>無鏡頭測試幫手</h2>
+          <button id="btnHoldSim" class="gold-btn" style="width:100%;">按住模擬動作達標（或長按空白鍵）</button>
+          <p class="sim-note">喺電腦測試時，長按呢個掣或空白鍵就可以睇倒數計時、氣勁粒子同廣東話讚美。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 《松鶴養生錄：八段錦 × 肌力修仙》
+     * 純廣東話（zh-HK / yue-HK）武俠親切版
+     * 校準改為「看到上半身已足夠」，並完全避開「老」字。
+     */
+
+    const GAME_UI_TEXT = {
+      title: "松鶴養生錄：八段錦 × 肌力修仙",
+      subtitle: "居家修煉・氣勁長青・輕鬆強身",
+      calibrationPrompt: "見到頭、膊頭同腰位就夠！企定兩秒先開功！",
+      calibrationSuccess: "上半身校準完畢！氣聚丹田，各位師兄師姐準備好未？開練！",
+      ranks: [
+        { minQi: 0, name: "入門弟子", emoji: "🌱", stage: "初生幼苗" },
+        { minQi: 100, name: "練氣新星", emoji: "🌿", stage: "青蔥松枝" },
+        { minQi: 250, name: "行氣好手", emoji: "🪴", stage: "挺拔盆松" },
+        { minQi: 450, name: "養生達人", emoji: "🌲", stage: "蒼勁翠松" },
+        { minQi: 700, name: "修仙高手", emoji: "🌳", stage: "雲海靈松" },
+        { minQi: 1000, name: "松鶴宗師", emoji: "🏔️", stage: "千年松鶴" }
+      ]
+    };
+
+    const VOICE_PROMPTS = {
+      calibrating: [
+        "師兄師姐，見到頭、膊頭同腰位就夠，唔使退太後。",
+        "光線幾好呀！上半身企定定兩秒，等我幫你對準功架。",
+        "差唔多掂啦，腰板挺直，深呼吸一下。"
+      ],
+      holding: [
+        "靚哂！頂住呢個勢，呼吸保持均勻！",
+        "氣勁凝聚緊啦，穩住唔好散功呀！",
+        "好定力！再頂多陣就大功告成！",
+        "呢招有板有眼，氣勢好猛呀！"
+      ],
+      success: [
+        "漂亮！呢招打得真係滿分！",
+        "好功夫！身壯力健，越練越精靈！",
+        "氣勢如虹，簡直係武林高手風範！",
+        "犀利呀！啲靈氣已經飛咗去淋棵長壽松啦！",
+        "功力又進一步，抵讚！飲啖水歇一歇再戰！"
+      ],
+      retry: [
+        "唔使急，慢慢嚟，企穩再試一次就掂！",
+        "鬆一鬆膊頭，量力而為，啱姿勢就已經好叻！",
+        "差少少咋！再調一調個身形，今次一定得！",
+        "唔緊要，行氣唔求快，穩穩陣陣最緊要！"
+      ],
+      safetyAlert: [
+        "哎呀，小心啲！慢慢坐低，千祈唔好太急呀！",
+        "企穩扶實張櫈先，安全第一，唔使鬥快！",
+        "留意重心呀大俠，慢慢郁就最安全啦！"
+      ],
+      pineGrowth: [
+        "靈氣滿滿！棵長壽松又生高咗一截啦！",
+        "枝繁葉茂！你嘅堅持令長壽松精神奕奕！",
+        "今日修煉圓滿，收功！聽日再一齊闖關啦！"
+      ]
+    };
+
+    const LEVELS = [
+      {
+        id: "1-1",
+        type: "wen",
+        tag: "文・八段錦",
+        name: "兩手托天理三焦",
+        desc: "雙手交叉上托過頭，掌心向上，穩住撐起晴天！",
+        voice: "兩手托天理三焦！雙手舉高撐開把金傘遮雨咁，頂住先！",
+        check: (lm) => {
+          const earY = (lm[7].y + lm[8].y) / 2;
+          return lm[15].y < earY && lm[16].y < earY;
+        }
+      },
+      {
+        id: "1-2",
+        type: "wen",
+        tag: "文・八段錦",
+        name: "左右開弓似射雕",
+        desc: "微蹲馬步，一手平推一手後拉，射落疲勞！",
+        voice: "左右開弓似射雕！紮好馬步拉弓啦喂，射走啲疲勞同周身骨痛！",
+        check: (lm) => {
+          const shoulderDist = dist2D(lm[11], lm[12]);
+          const wristDist = Math.abs(lm[15].x - lm[16].x);
+          const hasKnees = lm[25] && lm[26] && lm[27] && lm[28] && lm[25].visibility > 0.5 && lm[27].visibility > 0.5;
+          if (!hasKnees) return wristDist > shoulderDist * 1.45;
+          const kneeAngleL = angle3D(lm[23], lm[25], lm[27]);
+          const kneeAngleR = angle3D(lm[24], lm[26], lm[28]);
+          return wristDist > shoulderDist * 1.4 && (kneeAngleL < 160 || kneeAngleR < 160);
+        }
+      },
+      {
+        id: "1-3",
+        type: "wen",
+        tag: "文・八段錦",
+        name: "調理脾胃須單舉",
+        desc: "一手托天過頭，另一手下按於髖旁，陰陽平衡！",
+        voice: "調理脾胃須單舉！一手托天一手按地，幫身體搵番陰陽平衡！",
+        check: (lm) => {
+          const torsoLen = Math.max(0.1, dist2D(midpoint(lm[11], lm[12]), midpoint(lm[23], lm[24])));
+          const verticalDiff = Math.abs(lm[15].y - lm[16].y);
+          return verticalDiff > torsoLen * 1.0;
+        }
+      },
+      {
+        id: "1-4",
+        type: "wen",
+        tag: "文・八段錦",
+        name: "五勞七傷往後瞧",
+        desc: "雙肩放平，頭部緩慢向左／右後方轉動搵仙丹。",
+        voice: "五勞七傷往後瞧！個身保持企直，個頭慢慢擰去後邊搵仙丹！",
+        check: (lm) => {
+          const earCenterX = (lm[7].x + lm[8].x) / 2;
+          const shoulderDist = Math.max(0.08, dist2D(lm[11], lm[12]));
+          return Math.abs(lm[0].x - earCenterX) > shoulderDist * 0.14;
+        }
+      },
+      {
+        id: "2-1",
+        type: "wu",
+        tag: "武・肌力",
+        name: "坐姿起立（採金幣）",
+        desc: "用腳跟發力慢慢企穩或維持半蹲蓄力，錫住膝頭。",
+        voice: "坐姿起立！腳跟發力慢慢企起身拎金幣，坐返低時記得錫住對膝頭！",
+        check: (lm) => {
+          const hipY = (lm[23].y + lm[24].y) / 2;
+          if (lm[25] && lm[26] && lm[25].visibility > 0.5) {
+            const kneeY = (lm[25].y + lm[26].y) / 2;
+            return kneeY - hipY > 0.12;
+          }
+          const shoulderY = (lm[11].y + lm[12].y) / 2;
+          return hipY - shoulderY > 0.22;
+        }
+      },
+      {
+        id: "2-2",
+        type: "wu",
+        tag: "武・肌力",
+        name: "扶椅側抬腿（踢迷霧）",
+        desc: "扶實椅背，將單腿向側面緩慢抬起保持平衡。",
+        voice: "扶椅側抬腿！扶實椅背，隻腳向外側慢慢抬高，踢走啲迷霧球！",
+        check: (lm) => {
+          const shoulderDist = Math.max(0.08, dist2D(lm[11], lm[12]));
+          if (lm[27] && lm[28] && lm[27].visibility > 0.5 && lm[28].visibility > 0.5) {
+            return Math.abs(lm[27].x - lm[28].x) > shoulderDist * 1.15;
+          }
+          return Math.abs(lm[23].x - lm[24].x) > shoulderDist * 1.05;
+        }
+      },
+      {
+        id: "2-3",
+        type: "wu",
+        tag: "武・肌力",
+        name: "站姿對側肘碰膝（擊大鼓）",
+        desc: "抬起膝頭並轉身，讓對側手肘靠近膝頭敲響大鼓。",
+        voice: "站姿對側肘碰膝！收緊個肚，手肘輕輕貼向對邊膝頭，敲響水墨大鼓！",
+        check: (lm) => {
+          const shoulderDist = Math.max(0.08, dist2D(lm[11], lm[12]));
+          if (lm[25] && lm[26] && lm[25].visibility > 0.5) {
+            const d1 = dist2D(lm[14], lm[25]);
+            const d2 = dist2D(lm[13], lm[26]);
+            return Math.min(d1, d2) < shoulderDist * 0.95;
+          }
+          return Math.min(dist2D(lm[14], lm[23]), dist2D(lm[13], lm[24])) < shoulderDist * 0.85;
+        }
+      },
+      {
+        id: "2-4",
+        type: "wu",
+        tag: "武・肌力",
+        name: "站姿鳥狗式（仙鶴展翅）",
+        desc: "扶穩椅背，一手向前高舉同時對側腳向後伸展。",
+        voice: "站姿鳥狗式！扶穩張櫈，一手向前一腳向後伸直，仙鶴展翅咁有型！",
+        check: (lm) => {
+          const leftRaise = lm[15].y < lm[11].y;
+          const rightRaise = lm[16].y < lm[12].y;
+          return leftRaise || rightRaise;
+        }
+      }
+    ];
+
+    // 狀態變數
+    let requiredHoldSeconds = 5;
+    let currentLevelIndex = 0;
+    let completedLevels = new Set();
+    let totalQi = 0;
+    let isSimMode = false;
+    let isSimHolding = false;
+    let showDebugSkeleton = true;
+    let cameraActive = false;
+
+    // 校準狀態（上半身已足夠）
+    let isCalibrated = false;
+    let calibHoldMs = 0;
+    const CALIB_REQUIRED_MS = 2000;
+
+    // 動作計時狀態
+    let poseHoldMs = 0;
+    let lastFrameTime = performance.now();
+    let lastHoldingPromptTime = 0;
+    let lastHipY = null;
+    let safetyTimeout = null;
+    let particles = [];
+    let latestLandmarks = null;
+
+    // DOM 元素
+    const videoEl = document.getElementById("inputVideo");
+    const canvasEl = document.getElementById("outputCanvas");
+    const ctx = canvasEl.getContext("2d");
+    const hudLevelTitle = document.getElementById("hudLevelTitle");
+    const hudLevelDesc = document.getElementById("hudLevelDesc");
+    const progressRing = document.getElementById("progressRing");
+    const ringText = document.getElementById("ringText");
+    const subtitleBox = document.getElementById("subtitleBox");
+    const safetyBanner = document.getElementById("safetyBanner");
+    const qiBadge = document.getElementById("qiBadge");
+    const rankBadge = document.getElementById("rankBadge");
+    const pineEmoji = document.getElementById("pineEmoji");
+    const pineStage = document.getElementById("pineStage");
+    const pineNote = document.getElementById("pineNote");
+    const qiBarFill = document.getElementById("qiBarFill");
+    const levelListEl = document.getElementById("levelList");
+
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 38;
+
+    function speakCantonese(text, rate = 0.95) {
+      subtitleBox.textContent = text;
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      const hkVoice = voices.find(
+        (v) => v.lang === "zh-HK" || v.lang === "yue-HK" || v.lang.includes("HK")
+      );
+      if (hkVoice) utter.voice = hkVoice;
+      utter.lang = "zh-HK";
+      utter.rate = rate;
+      utter.pitch = 1.05;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function speakRandomPrompt(category) {
+      const list = VOICE_PROMPTS[category];
+      if (!list || list.length === 0) return;
+      const msg = list[Math.floor(Math.random() * list.length)];
+      speakCantonese(msg);
+    }
+
+    function dist2D(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function midpoint(a, b) {
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+
+    function angle3D(a, b, c) {
+      const ab = { x: a.x - b.x, y: a.y - b.y };
+      const cb = { x: c.x - b.x, y: c.y - b.y };
+      const dot = ab.x * cb.x + ab.y * cb.y;
+      const magAB = Math.hypot(ab.x, ab.y);
+      const magCB = Math.hypot(cb.x, cb.y);
+      if (magAB === 0 || magCB === 0) return 180;
+      const cos = Math.max(-1, Math.min(1, dot / (magAB * magCB)));
+      return (Math.acos(cos) * 180) / Math.PI;
+    }
+
+    function spawnParticles(count, color = "#d4a017") {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * canvasEl.width,
+          y: canvasEl.height * (0.35 + Math.random() * 0.4),
+          vx: (Math.random() - 0.5) * 4,
+          vy: -2 - Math.random() * 4,
+          life: 1,
+          size: 4 + Math.random() * 7,
+          color
+        });
+      }
+    }
+
+    function updateAndDrawParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.018;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function renderLevelList() {
+      levelListEl.innerHTML = "";
+      LEVELS.forEach((lv, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "level-item";
+        if (idx === currentLevelIndex) btn.classList.add("active");
+        if (completedLevels.has(lv.id)) btn.classList.add("done");
+
+        const doneMark = completedLevels.has(lv.id) ? " ✓" : "";
+        btn.innerHTML = `
+          <span><strong>${lv.id}</strong> ${lv.name}${doneMark}</span>
+          <span class="tag ${lv.type}">${lv.type === "wen" ? "文" : "武"}</span>
+        `;
+        btn.addEventListener("click", () => selectLevel(idx));
+        levelListEl.appendChild(btn);
+      });
+    }
+
+    function selectLevel(idx) {
+      currentLevelIndex = idx;
+      poseHoldMs = 0;
+      const lv = LEVELS[currentLevelIndex];
+      hudLevelTitle.textContent = `${lv.id} ${lv.name}`;
+      hudLevelDesc.textContent = `${lv.desc}（目標：保持 ${requiredHoldSeconds} 秒）`;
+      renderLevelList();
+      if (isCalibrated || isSimMode) {
+        speakCantonese(lv.voice);
+      }
+    }
+
+    function updateProgressRing(currentSec, targetSec, label = "秒") {
+      const clamped = Math.min(1, Math.max(0, currentSec / targetSec));
+      const offset = RING_CIRCUMFERENCE * (1 - clamped);
+      progressRing.style.strokeDashoffset = offset;
+      ringText.innerHTML = `${Math.min(currentSec, targetSec).toFixed(1)}<small>${label}</small>`;
+    }
+
+    function updateQiAndPine(addQi) {
+      const oldRank = getCurrentRank();
+      totalQi += addQi;
+      const newRank = getCurrentRank();
+
+      qiBadge.textContent = `靈氣：${totalQi}`;
+      rankBadge.textContent = `境界：${newRank.name}`;
+      pineEmoji.textContent = newRank.emoji;
+      pineStage.textContent = newRank.stage;
+
+      const nextRank = GAME_UI_TEXT.ranks.find((r) => r.minQi > totalQi);
+      if (nextRank) {
+        const span = nextRank.minQi - newRank.minQi;
+        const pct = Math.min(100, ((totalQi - newRank.minQi) / span) * 100);
+        qiBarFill.style.width = `${pct}%`;
+        pineNote.textContent = `再儲 ${nextRank.minQi - totalQi} 點靈氣就升上「${nextRank.name}」！`;
+      } else {
+        qiBarFill.style.width = "100%";
+        pineNote.textContent = "恭喜師兄師姐修成「松鶴宗師」，功德圓滿！";
+      }
+
+      if (newRank.name !== oldRank.name) {
+        setTimeout(() => speakRandomPrompt("pineGrowth"), 1500);
+      }
+    }
+
+    function getCurrentRank() {
+      let current = GAME_UI_TEXT.ranks[0];
+      for (const r of GAME_UI_TEXT.ranks) {
+        if (totalQi >= r.minQi) current = r;
+      }
+      return current;
+    }
+
+    function triggerSafetyAlert() {
+      safetyBanner.classList.add("show");
+      speakRandomPrompt("safetyAlert");
+      clearTimeout(safetyTimeout);
+      safetyTimeout = setTimeout(() => {
+        safetyBanner.classList.remove("show");
+      }, 3200);
+    }
+
+    function handleLevelComplete() {
+      const lv = LEVELS[currentLevelIndex];
+      completedLevels.add(lv.id);
+      poseHoldMs = 0;
+      const qiReward = requiredHoldSeconds === 10 ? 120 : 60;
+      updateQiAndPine(qiReward);
+      spawnParticles(36, "#d4a017");
+      spawnParticles(20, "#2e7d5b");
+      speakRandomPrompt("success");
+      renderLevelList();
+
+      setTimeout(() => {
+        const nextIdx = (currentLevelIndex + 1) % LEVELS.length;
+        selectLevel(nextIdx);
+      }, 2400);
+    }
+
+    // 上半身校準檢查：鼻(0)、雙肩(11,12)、雙肘(13,14)、髖部(23,24)
+    function checkCalibration(lm) {
+      const upperBodyIdx = [0, 11, 12, 13, 14, 23, 24];
+      return upperBodyIdx.every(
+        (i) => lm[i] && lm[i].visibility > 0.5 && lm[i].y > 0.03 && lm[i].y < 0.98
+      );
+    }
+
+    // 繪製上半身校準框
+    function drawCalibrationGuide() {
+      ctx.save();
+      ctx.strokeStyle = "#d4a017";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([12, 8]);
+      const cx = canvasEl.width / 2;
+      ctx.strokeRect(cx - 210, 45, 420, canvasEl.height * 0.68);
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    const pose = new Pose({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+    });
+
+    pose.setOptions({
+      modelComplexity: 1,
+      smoothLandmarks: true,
+      enableSegmentation: false,
+      minDetectionConfidence: 0.55,
+      minTrackingConfidence: 0.55
+    });
+
+    pose.onResults((results) => {
+      latestLandmarks = results.poseLandmarks || null;
+      renderFrame(results.image);
+    });
+
+    function renderFrame(cameraImage) {
+      const now = performance.now();
+      const dt = Math.min(100, now - lastFrameTime);
+      lastFrameTime = now;
+
+      ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+      if (cameraImage) {
+        ctx.drawImage(cameraImage, 0, 0, canvasEl.width, canvasEl.height);
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, 0, canvasEl.height);
+        grad.addColorStop(0, "#23302b");
+        grad.addColorStop(1, "#121815");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+      }
+
+      if (showDebugSkeleton && latestLandmarks) {
+        drawConnectors(ctx, latestLandmarks, POSE_CONNECTIONS, { color: "#d4a017", lineWidth: 4 });
+        drawLandmarks(ctx, latestLandmarks, { color: "#f4efe6", lineWidth: 2, radius: 4 });
+      }
+
+      if (latestLandmarks && isCalibrated) {
+        const hipY = (latestLandmarks[23].y + latestLandmarks[24].y) / 2;
+        if (lastHipY !== null && hipY - lastHipY > 0.14) {
+          triggerSafetyAlert();
+        }
+        lastHipY = hipY;
+      }
+
+      if (!isSimMode && !isCalibrated) {
+        drawCalibrationGuide();
+        hudLevelTitle.textContent = "等待上半身校準";
+        hudLevelDesc.textContent = GAME_UI_TEXT.calibrationPrompt;
+
+        if (latestLandmarks && checkCalibration(latestLandmarks)) {
+          calibHoldMs += dt;
+          updateProgressRing(calibHoldMs / 1000, CALIB_REQUIRED_MS / 1000, "校準");
+          if (calibHoldMs >= CALIB_REQUIRED_MS) {
+            isCalibrated = true;
+            calibHoldMs = 0;
+            speakCantonese(GAME_UI_TEXT.calibrationSuccess);
+            setTimeout(() => selectLevel(currentLevelIndex), 2200);
+          }
+        } else {
+          calibHoldMs = Math.max(0, calibHoldMs - dt * 1.5);
+          updateProgressRing(calibHoldMs / 1000, CALIB_REQUIRED_MS / 1000, "校準");
+        }
+      } else {
+        const lv = LEVELS[currentLevelIndex];
+        let matched = false;
+
+        if (isSimMode) {
+          matched = isSimHolding;
+        } else if (latestLandmarks) {
+          matched = lv.check(latestLandmarks);
+        }
+
+        if (matched) {
+          poseHoldMs += dt;
+          if (Math.random() < 0.28) spawnParticles(2, "#d4a017");
+          if (now - lastHoldingPromptTime > 4200 && poseHoldMs < requiredHoldSeconds * 1000 - 1200) {
+            lastHoldingPromptTime = now;
+            speakRandomPrompt("holding");
+          }
+          if (poseHoldMs >= requiredHoldSeconds * 1000) {
+            handleLevelComplete();
+          }
+        } else {
+          if (poseHoldMs > 800 && !isSimMode) {
+            speakRandomPrompt("retry");
+          }
+          poseHoldMs = 0;
+        }
+
+        updateProgressRing(poseHoldMs / 1000, requiredHoldSeconds, "秒");
+      }
+
+      updateAndDrawParticles();
+
+      if (!cameraActive) {
+        requestAnimationFrame(() => renderFrame(null));
+      }
+    }
+
+    async function startCamera() {
+      isSimMode = false;
+      isCalibrated = false;
+      calibHoldMs = 0;
+      poseHoldMs = 0;
+      document.getElementById("btnToggleSim").classList.remove("active");
+      speakRandomPrompt("calibrating");
+
+      try {
+        const camera = new Camera(videoEl, {
+          onFrame: async () => {
+            await pose.send({ image: videoEl });
+          },
+          width: 960,
+          height: 600
+        });
+        await camera.start();
+        cameraActive = true;
+      } catch (err) {
+        subtitleBox.textContent = "未偵測到鏡頭或權限被拒。你可以撳「模擬測試模式」試玩，或喺 iPhone Safari（HTTPS）開啟。";
+        isSimMode = true;
+        document.getElementById("btnToggleSim").classList.add("active");
+      }
+    }
+
+    document.getElementById("btnEasy").addEventListener("click", (e) => {
+      requiredHoldSeconds = 5;
+      e.target.classList.add("active");
+      document.getElementById("btnAdvanced").classList.remove("active");
+      poseHoldMs = 0;
+      selectLevel(currentLevelIndex);
+      speakCantonese("已切換做入門熱身，每個動作頂住 5 秒就過關！");
+    });
+
+    document.getElementById("btnAdvanced").addEventListener("click", (e) => {
+      requiredHoldSeconds = 10;
+      e.target.classList.add("active");
+      document.getElementById("btnEasy").classList.remove("active");
+      poseHoldMs = 0;
+      selectLevel(currentLevelIndex);
+      speakCantonese("已切換做登峰進階，穩紮馬步頂住 10 秒儲爆靈氣！");
+    });
+
+    document.getElementById("btnStartCam").addEventListener("click", startCamera);
+
+    document.getElementById("btnToggleSim").addEventListener("click", (e) => {
+      isSimMode = !isSimMode;
+      e.target.classList.toggle("active", isSimMode);
+      poseHoldMs = 0;
+      if (isSimMode) {
+        selectLevel(currentLevelIndex);
+        speakCantonese("模擬測試模式開啟！長按空白鍵或測試掣就可以體驗過關特效。");
+      } else {
+        isCalibrated = false;
+        speakRandomPrompt("calibrating");
+      }
+    });
+
+    document.getElementById("btnToggleDebug").addEventListener("click", (e) => {
+      showDebugSkeleton = !showDebugSkeleton;
+      e.target.classList.toggle("active", showDebugSkeleton);
+    });
+
+    const btnHoldSim = document.getElementById("btnHoldSim");
+    const startHoldSim = () => {
+      if (!isSimMode) {
+        isSimMode = true;
+        document.getElementById("btnToggleSim").classList.add("active");
+        selectLevel(currentLevelIndex);
+      }
+      isSimHolding = true;
+    };
+    const endHoldSim = () => { isSimHolding = false; };
+
+    btnHoldSim.addEventListener("mousedown", startHoldSim);
+    btnHoldSim.addEventListener("mouseup", endHoldSim);
+    btnHoldSim.addEventListener("mouseleave", endHoldSim);
+    btnHoldSim.addEventListener("touchstart", (e) => { e.preventDefault(); startHoldSim(); });
+    btnHoldSim.addEventListener("touchend", endHoldSim);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && !e.repeat) {
+        e.preventDefault();
+        startHoldSim();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space") endHoldSim();
+    });
+
+    document.getElementById("btnToggleDebug").classList.add("active");
+    renderLevelList();
+    requestAnimationFrame(() => renderFrame(null));
+  </script>
+</body>
+</html>
