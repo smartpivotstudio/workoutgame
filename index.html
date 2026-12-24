@@ -60,43 +60,54 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px 14px;
       background: var(--glass);
       border: 2px solid var(--ink-mid);
       border-radius: 16px;
-      padding: 14px 20px;
+      padding: 12px 16px;
       box-shadow: 0 6px 20px rgba(27, 34, 32, 0.08);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .title-group h1 {
       margin: 0;
-      font-size: 1.55rem;
-      letter-spacing: 1px;
+      font-size: 1.35rem;
+      letter-spacing: 0.5px;
       color: var(--ink-dark);
     }
 
     .title-group p {
-      margin: 4px 0 0;
-      font-size: 1rem;
+      margin: 3px 0 0;
+      font-size: 0.92rem;
       color: var(--ink-mid);
       font-weight: 600;
+    }
+
+    /* 標題框右側整合區：狀態徽章 + 按鈕 */
+    .header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      flex: 1;
+      min-width: 260px;
     }
 
     .status-badges {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
+      justify-content: flex-end;
     }
 
     .badge {
       background: #fff;
       border: 2px solid var(--jade);
       color: var(--ink-dark);
-      padding: 6px 14px;
+      padding: 4px 12px;
       border-radius: 999px;
-      font-size: 1rem;
+      font-size: 0.9rem;
       font-weight: 700;
     }
 
@@ -105,20 +116,18 @@
       background: #fff9e6;
     }
 
-    /* 控制列：難度與模式 */
-    .controls-bar {
+    /* 併入標題框的按鈕列 */
+    .header-controls {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-      align-items: center;
-      justify-content: space-between;
+      gap: 6px;
+      justify-content: flex-end;
     }
 
-    .btn-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+    .header-controls button {
+      padding: 6px 11px;
+      font-size: 0.88rem;
+      border-radius: 10px;
     }
 
     button {
@@ -150,28 +159,81 @@
       border-color: #a67c0e;
     }
 
-    /* 主遊戲區排版 */
-    .main-grid {
+    /* 主遊戲區排版：左邊鏡頭舞台（收窄比例） + 右邊修煉關卡 */
+    .top-grid {
       display: grid;
-      grid-template-columns: 1fr 330px;
-      gap: 14px;
+      grid-template-columns: minmax(0, 1.35fr) minmax(200px, 0.65fr);
+      gap: 12px;
+      margin-bottom: 12px;
+      align-items: stretch;
     }
 
-    @media (max-width: 900px) {
-      .main-grid {
-        grid-template-columns: 1fr;
+    /* 下方並排區：長壽松養成 + 無鏡頭測試幫手 */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .app-container {
+        padding: 10px 10px 24px;
+      }
+      .header-right {
+        align-items: flex-start;
+        min-width: 100%;
+      }
+      .status-badges,
+      .header-controls {
+        justify-content: flex-start;
+      }
+      .top-grid {
+        grid-template-columns: minmax(0, 1.18fr) minmax(145px, 0.82fr);
+        gap: 8px;
+      }
+      .bottom-grid {
+        gap: 8px;
+      }
+      .card {
+        padding: 10px;
+      }
+      .card h2 {
+        font-size: 1rem;
+      }
+      .hud-pill {
+        font-size: 0.92rem;
+        padding: 6px 10px;
+        max-width: 68%;
+      }
+      .hud-pill .sub {
+        font-size: 0.78rem;
+      }
+      .ring-wrap {
+        width: 72px;
+        height: 72px;
+      }
+      .ring-wrap svg {
+        width: 66px;
+        height: 66px;
+      }
+      .ring-text {
+        font-size: 1.05rem;
+      }
+      .subtitle-box {
+        font-size: 0.92rem;
+        padding: 7px 12px;
       }
     }
 
-    /* 鏡頭與畫布舞台 */
+    /* 鏡頭與畫布舞台（直式收窄 30% 視覺寬度） */
     .stage-card {
       position: relative;
       background: #141917;
       border: 3px solid var(--ink-dark);
       border-radius: 18px;
       overflow: hidden;
-      min-height: 430px;
-      aspect-ratio: 16 / 10;
+      min-height: 360px;
+      height: 100%;
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
     }
 
@@ -368,13 +430,33 @@
     }
 
     /* 關卡選單 */
+    .levels-card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
     .level-list {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 7px;
-      max-height: 290px;
+      gap: 6px;
+      max-height: 340px;
       overflow-y: auto;
-      padding-right: 4px;
+      padding-right: 2px;
+      flex: 1;
+    }
+
+    .level-item {
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 2px solid #b8c2bc;
+      background: #fff;
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
     }
 
     .level-item {
@@ -427,25 +509,23 @@
         <h1>松鶴養生錄：八段錦 × 肌力修仙</h1>
         <p>居家修煉・氣勁長青・輕鬆強身</p>
       </div>
-      <div class="status-badges">
-        <div class="badge" id="qiBadge">靈氣：0</div>
-        <div class="badge rank" id="rankBadge">境界：入門弟子</div>
+      <div class="header-right">
+        <div class="status-badges">
+          <div class="badge" id="qiBadge">靈氣：0</div>
+          <div class="badge rank" id="rankBadge">境界：入門弟子</div>
+        </div>
+        <div class="header-controls">
+          <button id="btnEasy" class="active">入門熱身（5 秒）</button>
+          <button id="btnAdvanced">登峰進階（10 秒）</button>
+          <button id="btnStartCam" class="gold-btn">開啟鏡頭並校準</button>
+          <button id="btnToggleSim">模擬測試模式</button>
+          <button id="btnToggleDebug">顯示骨骼疊層</button>
+        </div>
       </div>
     </header>
 
-    <div class="controls-bar">
-      <div class="btn-group">
-        <button id="btnEasy" class="active">入門熱身（5 秒）</button>
-        <button id="btnAdvanced">登峰進階（10 秒）</button>
-      </div>
-      <div class="btn-group">
-        <button id="btnStartCam" class="gold-btn">開啟鏡頭並校準</button>
-        <button id="btnToggleSim">模擬測試模式</button>
-        <button id="btnToggleDebug">顯示骨骼疊層</button>
-      </div>
-    </div>
-
-    <div class="main-grid">
+    <!-- 上排：左側鏡頭校準舞台 + 右側修煉關卡 -->
+    <div class="top-grid">
       <!-- 主畫面舞台 -->
       <div class="stage-card">
         <video id="inputVideo" playsinline></video>
@@ -471,30 +551,33 @@
         </div>
       </div>
 
-      <!-- 右側欄 -->
-      <div class="side-panel">
-        <div class="card">
-          <h2>長壽松養成</h2>
-          <div class="pine-box">
-            <div class="pine-emoji" id="pineEmoji">🌱</div>
-            <div class="pine-stage" id="pineStage">初生幼苗</div>
-            <div class="qi-bar-bg">
-              <div class="qi-bar-fill" id="qiBarFill"></div>
-            </div>
-            <p class="sim-note" id="pineNote">再儲 100 點靈氣就可以升級境界！</p>
+      <!-- 修煉關卡（置於校準位置右方） -->
+      <div class="card levels-card">
+        <h2>修煉關卡（文・武）</h2>
+        <div class="level-list" id="levelList"></div>
+      </div>
+    </div>
+
+    <!-- 下排：長壽松養成 + 無鏡頭測試幫手 並排顯示 -->
+    <div class="bottom-grid">
+      <div class="card">
+        <h2>長壽松養成</h2>
+        <div class="pine-box">
+          <div class="pine-emoji" id="pineEmoji">🌱</div>
+          <div class="pine-stage" id="pineStage">初生幼苗</div>
+          <div class="qi-bar-bg">
+            <div class="qi-bar-fill" id="qiBarFill"></div>
           </div>
+          <p class="sim-note" id="pineNote">再儲 100 點靈氣就可以升級境界！</p>
         </div>
+      </div>
 
-        <div class="card">
-          <h2>修煉關卡（文・武）</h2>
-          <div class="level-list" id="levelList"></div>
-        </div>
-
-        <div class="card">
+      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
           <h2>無鏡頭測試幫手</h2>
-          <button id="btnHoldSim" class="gold-btn" style="width:100%;">按住模擬動作達標（或長按空白鍵）</button>
-          <p class="sim-note">喺電腦測試時，長按呢個掣或空白鍵就可以睇倒數計時、氣勁粒子同廣東話讚美。</p>
+          <p class="sim-note" style="margin-bottom:10px;">喺電腦或無鏡頭測試時，長按以下按鈕或空白鍵，就可以體驗倒數計時、氣勁粒子同廣東話讚美。</p>
         </div>
+        <button id="btnHoldSim" class="gold-btn" style="width:100%;">按住模擬動作達標（或長按空白鍵）</button>
       </div>
     </div>
   </div>
@@ -902,15 +985,15 @@
         (i) => lm[i] && lm[i].visibility > 0.5 && lm[i].y > 0.03 && lm[i].y < 0.98
       );
     }
-
-    // 繪製上半身校準框
+    // 繪製上半身校準框（闊度收窄 30%：由 420 改為 294）
     function drawCalibrationGuide() {
       ctx.save();
       ctx.strokeStyle = "#d4a017";
       ctx.lineWidth = 4;
       ctx.setLineDash([12, 8]);
       const cx = canvasEl.width / 2;
-      ctx.strokeRect(cx - 210, 45, 420, canvasEl.height * 0.68);
+      const boxW = Math.round(420 * 0.7);
+      ctx.strokeRect(cx - boxW / 2, 45, boxW, canvasEl.height * 0.68);
       ctx.setLineDash([]);
       ctx.restore();
     }
